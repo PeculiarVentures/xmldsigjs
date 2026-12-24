@@ -2,7 +2,8 @@ import { CryptoEngine, setEngine } from "pkijs";
 import { XE, XmlError } from "xml-core";
 
 export interface CryptoEx extends Crypto {
-  name: string;
+  /** Engine name passed to `Application.setEngine`; `undefined` for the default global WebCrypto */
+  name?: string;
 }
 
 let engineCrypto: CryptoEx | null = null;
@@ -27,7 +28,7 @@ export class Application {
   public static get crypto(): CryptoEx {
     // Don't call setEngine for the default: it would change the global crypto object
     // and replace an engine the application has already set for pkijs
-    const crypto = engineCrypto ?? (globalThis.crypto as CryptoEx | undefined);
+    const crypto = engineCrypto ?? globalThis.crypto;
     if (!crypto) {
       throw new XmlError(XE.CRYPTOGRAPHIC_NO_MODULE);
     }

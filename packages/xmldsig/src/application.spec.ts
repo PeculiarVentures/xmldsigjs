@@ -1,21 +1,27 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { Crypto } from "@peculiar/webcrypto";
-import * as pkijs from "pkijs";
 
 async function importApplication() {
-  vi.resetModules();
   return (await import("./application.js")).Application;
 }
 
 describe("Application", () => {
+  // Import pkijs and Application after the same reset, so both use one pkijs instance
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
   it("uses the global WebCrypto by default", async () => {
     const Application = await importApplication();
 
     expect(Application.crypto).toBe(globalThis.crypto);
     expect(Application.crypto.subtle).toBe(globalThis.crypto.subtle);
+    expect(Application.crypto.name).toBeUndefined();
+    expectTypeOf(Application.crypto.name).toEqualTypeOf<string | undefined>();
   });
 
   it("doesn't change the global WebCrypto or the pkijs engine on import", async () => {
+    const pkijs = await import("pkijs");
     const crypto = new Crypto();
     pkijs.setEngine("custom", new pkijs.CryptoEngine({ name: "custom", crypto }));
 
@@ -26,6 +32,7 @@ describe("Application", () => {
   });
 
   it("uses the engine set by setEngine", async () => {
+    const pkijs = await import("pkijs");
     const Application = await importApplication();
     const crypto = new Crypto();
 
