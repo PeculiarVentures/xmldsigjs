@@ -1,6 +1,6 @@
 {
   "name": "xmldsigjs",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "XML Digital Signature implementation in TypeScript/JavaScript using Web Crypto API",
   "type": "module",
   "sideEffects": false,
@@ -46,16 +46,16 @@
   },
   "homepage": "https://github.com/PeculiarVentures/xmldsigjs/blob/master/packages/xmldsig/README.md",
   "dependencies": {
-    "@peculiar/utils": "^4.1.0"
+    "@peculiar/utils": "^4.1.1"
   },
   "peerDependencies": {
     "asn1js": "^4.0.0",
     "pkijs": "^4.0.0",
-    "xml-core": "^3.0.0"
+    "xml-core": "^3.1.0"
   },
   "devDependencies": {
-    "asn1js": "^4.0.0",
+    "asn1js": "^4.1.0",
     "pkijs": "^4.0.1",
-    "xml-core": "^3.0.0"
+    "xml-core": "^3.1.0"
   }
 }
