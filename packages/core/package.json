@@ -1,6 +1,6 @@
 {
   "name": "xml-core",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "A foundational library for working with XML in JavaScript/TypeScript with schema validation through decorators",
   "type": "module",
   "sideEffects": false,
@@ -43,7 +43,7 @@
   },
   "homepage": "https://github.com/PeculiarVentures/xmldsigjs/blob/master/packages/core/README.md",
   "dependencies": {
-    "@peculiar/utils": "^4.1.0"
+    "@peculiar/utils": "^4.1.1"
   },
   "peerDependencies": {
     "@xmldom/xmldom": "^0.9.10",
@@ -51,6 +51,6 @@
   },
   "devDependencies": {
     "@xmldom/xmldom": "^0.9.12",
-    "xpath": "^0.0.35"
+    "xpath": "^0.1.0"
   }
 }
