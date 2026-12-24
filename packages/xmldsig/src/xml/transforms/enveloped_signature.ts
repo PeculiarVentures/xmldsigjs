@@ -1,4 +1,4 @@
-import { isElement, XE, XmlError } from "xml-core";
+import { isDocument, isElement, XE, XmlError } from "xml-core";
 
 import { Transform } from "../transform.js";
 import { XmlSignature } from "../xml_names.js";
@@ -18,7 +18,9 @@ export class XmlDsigEnvelopedSignatureTransform extends Transform {
       throw new XmlError(XE.PARAM_REQUIRED, "innerXml");
     }
 
-    let child = this.innerXml.firstChild;
+    // Only direct children of the root element are removed, also when the input is a Document
+    const root = isDocument(this.innerXml) ? this.innerXml.documentElement : this.innerXml;
+    let child = root.firstChild;
     const signatures: Element[] = [];
     while (child) {
       if (isElement(child) && child.localName === XmlSignature.ElementNames.Signature && child.namespaceURI === XmlSignature.NamespaceURI) {

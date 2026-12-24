@@ -63,9 +63,12 @@ export class Transform extends XmlSignatureObject implements ITransform {
   // Public methods
 
   /**
-   * When overridden in a derived class, returns the output of the current Transform object.
+   * When overridden in a derived class, returns the output of the current Transform object:
+   * - Element or Document: passed to the next transform, canonicalized with C14N if it is the final output
+   * - string or BufferSource: octets to digest; the next transform, if any, gets the original reference node
+   * - undefined: the node was changed in place
    */
-  public GetOutput(): string {
+  public GetOutput(): any {
     throw new XmlError(XE.METHOD_NOT_IMPLEMENTED);
   }
 

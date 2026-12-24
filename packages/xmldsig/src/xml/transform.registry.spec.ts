@@ -188,7 +188,7 @@ const REMOVE_SECRET_NAMESPACE = "urn:custom:remove-secret";
 class RemoveSecretTransform extends xmldsig.Transform {
   public override Algorithm = REMOVE_SECRET_NAMESPACE;
 
-  public override GetOutput(): any {
+  public override GetOutput(): Element {
     if (!this.innerXml) {
       throw new Error("innerXml is required");
     }
@@ -198,6 +198,20 @@ class RemoveSecretTransform extends xmldsig.Transform {
       secret.parentNode?.removeChild(secret);
     }
     return copy;
+  }
+}
+
+/**
+ * Returns a new document with a copy of the node
+ */
+class ToDocumentTransform extends xmldsig.Transform {
+  public override Algorithm = "urn:custom:to-document";
+
+  public override GetOutput(): Document {
+    if (!this.innerXml) {
+      throw new Error("innerXml is required");
+    }
+    return xmldsig.Parse(xmldsig.Stringify(this.innerXml));
   }
 }
 
@@ -271,12 +285,32 @@ describe("Transform chaining with built-in transforms", () => {
     assert.equal(output, '<root><data a="1"></data></root>');
   });
 
+  it("canonicalizes a final node returned by a custom transform", () => {
+    const xml = "<root><data  b='2' a='1'/><secret/></root>";
+    const expected = '<root><data a="1" b="2"></data></root>';
+
+    assert.equal(apply(xml, new RemoveSecretTransform()), expected);
+    assert.equal(apply(xml, new RemoveSecretTransform(), xpath("true()")), expected);
+    assert.equal(apply(xml, new xmldsig.XmlDsigEnvelopedSignatureTransform(), new RemoveSecretTransform()), expected);
+    assert.equal(apply(xml, new ToDocumentTransform(), xpath("not(self::secret)")), expected);
+  });
+
+  it("removes the same signatures from a Document and its documentElement", async () => {
+    const signature = `<Signature xmlns="http://www.w3.org/2000/09/xmldsig#"></Signature>`;
+    const xml = `<root><data></data>${signature}<item>${signature}</item></root>`;
+    const chain = () => [new xmldsig.XmlDsigEnvelopedSignatureTransform(), new xmldsig.XmlDsigC14NTransform()];
+
+    const documentOutput = apply(xml, new ToDocumentTransform(), ...chain());
+    const elementOutput = apply(xml, new RemoveSecretTransform(), ...chain());
+
+    // The signature nested deeper than a child of the root is kept
+    assert.equal(documentOutput, `<root><data></data><item>${signature}</item></root>`);
+    const hash = new xmldsig.Sha256();
+    assert.deepEqual(await hash.Digest(documentOutput), await hash.Digest(elementOutput));
+  });
+
   it("keeps the node for enveloped followed by XPath", () => {
-    const output = apply(
-      `<root><data/><secret/><Signature xmlns="http://www.w3.org/2000/09/xmldsig#"/></root>`,
-      new xmldsig.XmlDsigEnvelopedSignatureTransform(),
-      xpath("not(self::secret)"),
-    );
+    const output = apply(`<root><data/><secret/><Signature xmlns="http://www.w3.org/2000/09/xmldsig#"/></root>`, new xmldsig.XmlDsigEnvelopedSignatureTransform(), xpath("not(self::secret)"));
 
     // Digest serializes the node, as before
     assert.isTrue(isElement(output));

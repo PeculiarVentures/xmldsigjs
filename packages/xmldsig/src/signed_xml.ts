@@ -576,8 +576,6 @@ export class SignedXml implements IXmlSerializable {
   protected ApplyTransforms(transforms: XmlTransforms, input: Element): any {
     const isNode = (value: unknown): value is Element | Document => isElement(value) || isDocument(value);
     let output: any = null;
-    // Set when a transform returns a value instead of changing the node in place
-    let hasOutput = false;
 
     transforms
       .Sort((a, b) => {
@@ -610,18 +608,15 @@ export class SignedXml implements IXmlSerializable {
         const result = transform.GetOutput();
         if (result !== undefined) {
           output = result;
-          hasOutput = true;
         } else if (output === null || isNode(output)) {
           output = node;
         }
       });
-    if (transforms.Count === 1 && transforms.Item(0) instanceof Transforms.XmlDsigEnvelopedSignatureTransform) {
-      // Apply C14N transform if Reference has only one transform EnvelopedSignature
-      const c14n = new Transforms.XmlDsigC14NTransform();
-      c14n.LoadInnerXml(input);
-      output = c14n.GetOutput();
-    } else if (!hasOutput && isNode(output)) {
-      // Only in-place transforms (e.g. a single XPath): convert the node-set to octets with C14N
+    // XMLDSig converts a final node-set to octets with C14N. Chains of several built-in transforms
+    // with enveloped (e.g. enveloped and XPath) keep the node, which Digest serializes: existing signatures depend on it.
+    const builtIn = [Transforms.XmlDsigEnvelopedSignatureTransform, Transforms.XmlDsigXPathTransform, Transforms.XmlDsigBase64Transform];
+    const keepNode = transforms.Count > 1 && transforms.Some((t) => t instanceof Transforms.XmlDsigEnvelopedSignatureTransform) && transforms.Every((t) => builtIn.some((type) => t instanceof type));
+    if (isNode(output) && !keepNode) {
       const c14n = new Transforms.XmlDsigC14NTransform();
       c14n.LoadInnerXml(output);
       output = c14n.GetOutput();
