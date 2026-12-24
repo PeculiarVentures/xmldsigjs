@@ -574,6 +574,7 @@ export class SignedXml implements IXmlSerializable {
   }
 
   protected ApplyTransforms(transforms: XmlTransforms, input: Element): any {
+    const isNode = (value: unknown): value is Element | Document => isElement(value) || isDocument(value);
     let output: any = null;
 
     transforms
@@ -599,17 +600,25 @@ export class SignedXml implements IXmlSerializable {
             transform = new Transforms.XmlDsigC14NTransform();
           }
         }
-        transform.LoadInnerXml(input);
-        if (transform instanceof Transforms.XmlDsigXPathTransform) {
-          transform.GetOutput();
-        } else {
-          output = transform.GetOutput();
+        // Each transform takes the node returned by the previous one. Transforms
+        // that change the node in place (e.g. XPath) may return nothing: the node
+        // is passed on, or the previous octets (e.g. from base64) are kept.
+        const node = isNode(output) ? output : input;
+        transform.LoadInnerXml(node);
+        const result = transform.GetOutput();
+        if (result !== undefined) {
+          output = result;
+        } else if (output === null || isNode(output)) {
+          output = node;
         }
       });
-    // Apply C14N transform if Reference has only one transform EnvelopedSignature
-    if (transforms.Count === 1 && transforms.Item(0) instanceof Transforms.XmlDsigEnvelopedSignatureTransform) {
+    // XMLDSig converts a final node-set to octets with C14N. Chains of several built-in transforms
+    // with enveloped (e.g. enveloped and XPath) keep the node, which Digest serializes: existing signatures depend on it.
+    const builtIn = [Transforms.XmlDsigEnvelopedSignatureTransform, Transforms.XmlDsigXPathTransform, Transforms.XmlDsigBase64Transform];
+    const keepNode = transforms.Count > 1 && transforms.Some((t) => t instanceof Transforms.XmlDsigEnvelopedSignatureTransform) && transforms.Every((t) => builtIn.some((type) => t instanceof type));
+    if (isNode(output) && !keepNode) {
       const c14n = new Transforms.XmlDsigC14NTransform();
-      c14n.LoadInnerXml(input);
+      c14n.LoadInnerXml(output);
       output = c14n.GetOutput();
     }
 
