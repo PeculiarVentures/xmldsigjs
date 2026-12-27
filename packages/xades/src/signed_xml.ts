@@ -76,7 +76,7 @@ export interface OptionsSignedPropertiesReference {
    */
   id?: string;
   /**
-   * Hash algorithm. Default is the hash algorithm of the signing key
+   * Hash algorithm. Default is the hash algorithm of the signing key, or SHA-256 if the key has none
    */
   hash?: AlgorithmIdentifier;
   /**
@@ -243,7 +243,8 @@ export class SignedXml extends XmlDSigJs.SignedXml {
       // Add reference for SignedProperties
       const refOptions = options.signedPropertiesReference ?? {};
       const signingAlg = XmlCore.assign({}, algorithm, key.algorithm);
-      const xadesRefHash = refOptions.hash ?? signingAlg.hash;
+      // Keys without a hash, such as Ed25519, use SHA-256 like other references
+      const xadesRefHash = refOptions.hash ?? signingAlg.hash ?? "SHA-256";
       const xadesRef = new XmlDSigJs.Reference();
 
       if (refOptions.id) {
