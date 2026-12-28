@@ -37,7 +37,6 @@ export const XmlBooleanConverter: IConverter<boolean> = {
       return false;
     }
     // XML Schema allows "true", "false", "1" and "0", with white space around them
-    const text = value.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "").toLowerCase();
-    return text === "true" || text === "1";
+    return /^[\t\n\r ]*(?:true|1)[\t\n\r ]*$/i.test(value);
   },
 };

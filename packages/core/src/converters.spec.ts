@@ -95,6 +95,12 @@ describe("Convertors", () => {
     assert.strictEqual(XmlBooleanConverter.set(text), expected);
   });
 
+  it("Boolean with long white space inside of the value", () => {
+    // Takes many seconds if the time is quadratic, more than the test timeout
+    assert.strictEqual(XmlBooleanConverter.set(`x${" ".repeat(200_000)}x`), false);
+    assert.strictEqual(XmlBooleanConverter.set(`true${" ".repeat(200_000)}x`), false);
+  });
+
   it("Boolean attribute and child element", () => {
     @XmlElement({ localName: "test" })
     class XmlTest extends XmlObject {
