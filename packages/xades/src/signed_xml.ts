@@ -76,7 +76,7 @@ export interface OptionsSignedPropertiesReference {
    */
   id?: string;
   /**
-   * Hash algorithm. Default is the hash algorithm of the signing key, or SHA-256 if the key has none
+   * Hash algorithm. Default is the hash algorithm of the signing key or sign algorithm, or SHA-256 if neither has one
    */
   hash?: AlgorithmIdentifier;
   /**
