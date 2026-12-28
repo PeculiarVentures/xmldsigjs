@@ -89,9 +89,9 @@ export function SelectNamespaces(node: Element) {
   return attrs;
 }
 
-export function assign(_target: any, ...sources: any[]) {
-  const res = sources.length > 0 ? sources[0] : _target;
-  for (let i = 1; i < sources.length; i++) {
+export function assign(target: any, ...sources: any[]) {
+  const res = target;
+  for (let i = 0; i < sources.length; i++) {
     const obj = sources[i];
     for (const prop in obj) {
       if (!Object.prototype.hasOwnProperty.call(obj, prop)) {

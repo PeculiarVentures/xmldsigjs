@@ -36,6 +36,13 @@ describe("utils", () => {
     assert.equal(obj.prop2, 2);
     assert.equal(obj.prop3, 4);
   });
+  it("assign writes into the target only", () => {
+    const target = {};
+    const source = { prop1: 1 };
+    assert.strictEqual(assign(target, source, { prop2: 2 }), target);
+    assert.deepEqual(target, { prop1: 1, prop2: 2 });
+    assert.deepEqual(source, { prop1: 1 });
+  });
 
   describe("SelectSingleNode", () => {
     it("Empty", () => {
