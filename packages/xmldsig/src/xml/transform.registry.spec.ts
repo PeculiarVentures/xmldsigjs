@@ -217,6 +217,17 @@ class ToDocumentTransform extends xmldsig.Transform {
   }
 }
 
+/**
+ * Returns a document without a root element
+ */
+class EmptyDocumentTransform extends xmldsig.Transform {
+  public override GetOutput(): Document {
+    const doc = xmldsig.Parse("<root/>");
+    doc.removeChild(doc.documentElement);
+    return doc;
+  }
+}
+
 class CustomEnvelopedTransform extends xmldsig.XmlDsigEnvelopedSignatureTransform {
   public override Algorithm = CUSTOM_ENVELOPED_NAMESPACE;
 }
@@ -357,6 +368,14 @@ describe("Transform chaining with built-in transforms", () => {
     const xml = `<root><data/><secret/><Signature xmlns="http://www.w3.org/2000/09/xmldsig#"/></root>`;
 
     assert.equal(apply(xml, xmldsig.CryptoConfig.CreateFromName(CUSTOM_ENVELOPED_NAMESPACE), xpath("not(self::secret)")), "<root><data></data></root>");
+  });
+
+  it("keeps a Document without a root element in the enveloped transform", () => {
+    const enveloped = () => new xmldsig.XmlDsigEnvelopedSignatureTransform();
+
+    assert.equal(apply("<root/>", new EmptyDocumentTransform(), enveloped()), "");
+    assert.equal(apply("<root/>", new EmptyDocumentTransform(), enveloped(), new xmldsig.XmlDsigExcC14NTransform()), "");
+    assert.equal(apply("<root/>", new EmptyDocumentTransform(), enveloped(), new xmldsig.XmlDsigBase64Transform()).length, 0);
   });
 
   it("canonicalizes after enveloped", () => {

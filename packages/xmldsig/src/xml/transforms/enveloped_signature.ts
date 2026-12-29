@@ -20,6 +20,9 @@ export class XmlDsigEnvelopedSignatureTransform extends Transform {
 
     // Only direct children of the root element are removed, also when the input is a Document
     const root = isDocument(this.innerXml) ? this.innerXml.documentElement : this.innerXml;
+    if (!root) {
+      return this.innerXml;
+    }
     let child = root.firstChild;
     const signatures: Element[] = [];
     while (child) {
