@@ -1,5 +1,5 @@
 import * as Asn1Js from "asn1js";
-import { Certificate, type CryptoEngineAlgorithmParams } from "pkijs";
+import { Certificate, CryptoEngine, type CryptoEngineAlgorithmParams } from "pkijs";
 import { ECDSA } from "../algorithms/ecdsa_sign.js";
 import { Application } from "../application.js";
 
@@ -139,6 +139,10 @@ export class X509Certificate {
    * @returns Promise<CryptoKey>
    */
   public async exportKey(algorithm?: Algorithm | EcKeyImportParams | RsaHashedImportParams) {
+    // Import the key with the engine that will use it: the global pkijs engine can be a different one
+    const crypto = Application.crypto;
+    const engine = new CryptoEngine({ name: crypto.name, crypto });
+
     if (algorithm) {
       const alg = {
         algorithm,
@@ -159,7 +163,7 @@ export class X509Certificate {
         }
       }
 
-      const key = await this.simpl.getPublicKey({ algorithm: alg as CryptoEngineAlgorithmParams });
+      const key = await this.simpl.getPublicKey({ algorithm: alg as CryptoEngineAlgorithmParams }, engine);
       this.publicKey = key;
 
       return key;
@@ -168,14 +172,17 @@ export class X509Certificate {
     if (this.simpl.subjectPublicKeyInfo.algorithm.algorithmId === "1.2.840.113549.1.1.1") {
       // Use default hash algorithm for RSA keys. Otherwise it throws an exception
       // for unsupported mechanism (eg md5WithRSAEncryption)
-      this.publicKey = await this.simpl.getPublicKey({
-        algorithm: {
-          algorithm: { name: "RSASSA-PKCS1-v1_5", hash: { name: "SHA-256" } },
-          usages: ["verify"],
+      this.publicKey = await this.simpl.getPublicKey(
+        {
+          algorithm: {
+            algorithm: { name: "RSASSA-PKCS1-v1_5", hash: { name: "SHA-256" } },
+            usages: ["verify"],
+          },
         },
-      });
+        engine,
+      );
     } else {
-      this.publicKey = await this.simpl.getPublicKey();
+      this.publicKey = await this.simpl.getPublicKey(undefined, engine);
     }
 
     return this.publicKey;
