@@ -163,7 +163,9 @@ export class SignedXml implements IXmlSerializable {
 
   private async reimportKey(key: CryptoKey, alg: Algorithm) {
     const spki = await Application.crypto.subtle.exportKey("spki", key);
-    return Application.crypto.subtle.importKey("spki", spki, alg, true, ["verify"]);
+    // The algorithm of a loaded signature has no key parameters, for example the named curve of ECDSA
+    const importAlg = { ...key.algorithm, ...alg };
+    return Application.crypto.subtle.importKey("spki", spki, importAlg, true, ["verify"]);
   }
 
   public async Verify(params?: CryptoKey | OptionsVerify) {
