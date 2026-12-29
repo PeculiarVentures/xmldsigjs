@@ -143,7 +143,7 @@ export class SignedXml implements IXmlSerializable {
     }
 
     const alg = CryptoConfig.GetSignatureAlgorithm(signingAlg);
-    await this.ApplySignOptions(this.XmlSignature, algorithm, key, options);
+    await this.ApplySignOptions(this.XmlSignature, signingAlg, key, options);
     await this.DigestReferences(data);
 
     const signatureMethod = CryptoConfig.CreateSignatureMethod(alg);
@@ -153,7 +153,7 @@ export class SignedXml implements IXmlSerializable {
     const signature = await alg.Sign(si, key, signingAlg);
 
     this.Key = key;
-    this.Algorithm = algorithm;
+    this.Algorithm = signingAlg;
     this.XmlSignature.SignatureValue = new Uint8Array(signature);
     if (isElement(data)) {
       this.document = data.ownerDocument;

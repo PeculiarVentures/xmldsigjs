@@ -1,4 +1,5 @@
 import { describe, it, assert } from "vitest";
+import { XmlError } from "xml-core";
 import "../test/config.js";
 import * as xmldsig from "./index.js";
 
@@ -196,5 +197,48 @@ describe("SignedXml xml:id references", () => {
       references: [{ hash: "SHA-256", uri: "#duplicate" }],
     });
     assert.isTrue(await signedXml.Verify({ key, content: document.documentElement }));
+  });
+});
+
+describe("SignedXml sign algorithm", () => {
+  const xml = "<root><test/></root>";
+  const { subtle } = xmldsig.Application.crypto;
+
+  it("does not change the algorithm of the caller", async () => {
+    const algorithm = { name: "ECDSA", hash: "SHA-256" };
+    const keys = (await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+    const signedXml = new xmldsig.SignedXml();
+    await signedXml.Sign(algorithm, keys.privateKey, xmldsig.Parse(xml), { references: [{ hash: "SHA-256" }] });
+
+    assert.deepEqual(algorithm, { name: "ECDSA", hash: "SHA-256" });
+    assert.isTrue(await signedXml.Verify(keys.publicKey));
+  });
+
+  it("passes the effective algorithm to ApplySignOptions", async () => {
+    let applied: Algorithm | undefined;
+    class CustomSignedXml extends xmldsig.SignedXml {
+      protected override async ApplySignOptions(signature: xmldsig.Signature, algorithm: Algorithm, key: CryptoKey, options: xmldsig.OptionsSign) {
+        applied = algorithm;
+        await super.ApplySignOptions(signature, algorithm, key, options);
+      }
+    }
+    const algorithm = { name: "RSASSA-PKCS1-v1_5" };
+    const keys = (await subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", hash: "SHA-384", publicExponent: new Uint8Array([1, 0, 1]), modulusLength: 2048 }, true, ["sign", "verify"])) as CryptoKeyPair;
+    await new CustomSignedXml().Sign(algorithm, keys.privateKey, xmldsig.Parse(xml));
+
+    assert.equal((applied as RsaHashedKeyAlgorithm).hash.name, "SHA-384");
+    assert.deepEqual(algorithm, { name: "RSASSA-PKCS1-v1_5" });
+  });
+
+  it("requires a hash for ECDSA", async () => {
+    const keys = (await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+    let error: unknown;
+    try {
+      await new xmldsig.SignedXml().Sign({ name: "ECDSA" }, keys.privateKey, xmldsig.Parse(xml));
+    } catch (e) {
+      error = e;
+    }
+    assert.instanceOf(error, XmlError);
+    assert.match((error as Error).message, /hash/);
   });
 });
