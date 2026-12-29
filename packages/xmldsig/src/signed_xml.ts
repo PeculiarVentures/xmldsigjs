@@ -613,9 +613,10 @@ export class SignedXml implements IXmlSerializable {
         }
       });
     // XMLDSig converts a final node-set to octets with C14N. Chains of several built-in transforms
-    // with enveloped (e.g. enveloped and XPath) keep the node, which Digest serializes: existing signatures depend on it.
+    // (not their subclasses) with enveloped (e.g. enveloped and XPath) keep the node, which Digest serializes: existing signatures depend on it.
     const builtIn = [Transforms.XmlDsigEnvelopedSignatureTransform, Transforms.XmlDsigXPathTransform, Transforms.XmlDsigBase64Transform];
-    const keepNode = transforms.Count > 1 && transforms.Some((t) => t instanceof Transforms.XmlDsigEnvelopedSignatureTransform) && transforms.Every((t) => builtIn.some((type) => t instanceof type));
+    const keepNode =
+      transforms.Count > 1 && transforms.Some((t) => t instanceof Transforms.XmlDsigEnvelopedSignatureTransform) && transforms.Every((t) => builtIn.some((type) => t.constructor === type));
     if (isNode(output) && !keepNode) {
       const c14n = new Transforms.XmlDsigC14NTransform();
       c14n.LoadInnerXml(output);

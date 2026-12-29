@@ -182,6 +182,7 @@ describe("Transform Registration", () => {
 
 const REMOVE_SECRET_NAMESPACE = "urn:custom:remove-secret";
 const TO_DOCUMENT_NAMESPACE = "urn:custom:to-document";
+const CUSTOM_ENVELOPED_NAMESPACE = "urn:custom:enveloped";
 
 /**
  * Returns a copy of the node without <secret> elements
@@ -214,6 +215,10 @@ class ToDocumentTransform extends xmldsig.Transform {
     }
     return xmldsig.Parse(xmldsig.Stringify(this.innerXml));
   }
+}
+
+class CustomEnvelopedTransform extends xmldsig.XmlDsigEnvelopedSignatureTransform {
+  public override Algorithm = CUSTOM_ENVELOPED_NAMESPACE;
 }
 
 class TransformsSignedXml extends xmldsig.SignedXml {
@@ -345,6 +350,13 @@ describe("Transform chaining with built-in transforms", () => {
     // Digest serializes the node, as before
     assert.isTrue(isElement(output));
     assert.equal(xmldsig.Stringify(output), "<root><data/></root>");
+  });
+
+  it("canonicalizes the final node of a registered subclass of a built-in transform", () => {
+    xmldsig.CryptoConfig.RegisterTransform(CUSTOM_ENVELOPED_NAMESPACE, CustomEnvelopedTransform);
+    const xml = `<root><data/><secret/><Signature xmlns="http://www.w3.org/2000/09/xmldsig#"/></root>`;
+
+    assert.equal(apply(xml, xmldsig.CryptoConfig.CreateFromName(CUSTOM_ENVELOPED_NAMESPACE), xpath("not(self::secret)")), "<root><data></data></root>");
   });
 
   it("canonicalizes after enveloped", () => {
