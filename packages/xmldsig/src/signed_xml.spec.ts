@@ -88,6 +88,26 @@ async function sha256(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   return new Uint8Array(await xmldsig.Application.crypto.subtle.digest("SHA-256", data));
 }
 
+describe("SignedXml Verify with a public key", () => {
+  const { subtle } = xmldsig.Application.crypto;
+
+  for (const namedCurve of ["P-256", "P-384", "P-521"]) {
+    it(`verifies a loaded ECDSA ${namedCurve} signature`, async () => {
+      const keys = (await subtle.generateKey({ name: "ECDSA", namedCurve }, true, ["sign", "verify"])) as CryptoKeyPair;
+      const otherKeys = (await subtle.generateKey({ name: "ECDSA", namedCurve }, true, ["sign", "verify"])) as CryptoKeyPair;
+      const document = xmldsig.Parse("<root><test/></root>");
+      const signed = new xmldsig.SignedXml();
+      const signature = await signed.Sign({ name: "ECDSA", hash: "SHA-256" }, keys.privateKey, document, { references: [{ hash: "SHA-256" }] });
+
+      const loaded = new xmldsig.SignedXml(document);
+      loaded.LoadXml(signature.toString());
+
+      assert.isTrue(await loaded.Verify(keys.publicKey));
+      assert.isFalse(await loaded.Verify(otherKeys.publicKey));
+    });
+  }
+});
+
 describe("SignedXml BufferSource content", () => {
   const hmac = { name: "HMAC", hash: "SHA-256" };
 
