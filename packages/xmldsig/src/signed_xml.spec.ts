@@ -194,6 +194,22 @@ describe("SignedXml sign algorithm", () => {
     assert.isTrue(await signedXml.Verify(keys.publicKey));
   });
 
+  it("passes the effective algorithm to ApplySignOptions", async () => {
+    let applied: Algorithm | undefined;
+    class CustomSignedXml extends xmldsig.SignedXml {
+      protected override async ApplySignOptions(signature: xmldsig.Signature, algorithm: Algorithm, key: CryptoKey, options: xmldsig.OptionsSign) {
+        applied = algorithm;
+        await super.ApplySignOptions(signature, algorithm, key, options);
+      }
+    }
+    const algorithm = { name: "RSASSA-PKCS1-v1_5" };
+    const keys = (await subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", hash: "SHA-384", publicExponent: new Uint8Array([1, 0, 1]), modulusLength: 2048 }, true, ["sign", "verify"])) as CryptoKeyPair;
+    await new CustomSignedXml().Sign(algorithm, keys.privateKey, xmldsig.Parse(xml));
+
+    assert.equal((applied as RsaHashedKeyAlgorithm).hash.name, "SHA-384");
+    assert.deepEqual(algorithm, { name: "RSASSA-PKCS1-v1_5" });
+  });
+
   it("requires a hash for ECDSA", async () => {
     const keys = (await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
     let error: unknown;
