@@ -1,6 +1,7 @@
 import { describe, it, assert, beforeAll, expect } from "vitest";
 import { Crypto } from "@peculiar/webcrypto";
 import * as XmlCore from "xml-core";
+import * as XmlDSigJs from "xmldsigjs";
 import "../../core/test/config.js";
 import * as XAdES from "./index.js";
 
@@ -97,6 +98,31 @@ describe("XAdES signing", () => {
       assert.equal(ref.Transforms.Count, 1);
       assert.equal(ref.Transforms.Item(0)?.Algorithm, "http://www.w3.org/2001/10/xml-exc-c14n#");
       assert.isTrue(await xades.Verify());
+    });
+
+    it("Uses SHA-256 if the signing key has no hash", async () => {
+      class Ed25519Signature extends XmlDSigJs.SignatureAlgorithm {
+        public static fromAlgorithm(algorithm: Algorithm) {
+          return algorithm.name === "Ed25519" ? new Ed25519Signature() : null;
+        }
+
+        public override algorithm = { name: "Ed25519" };
+        public override namespaceURI = "http://www.w3.org/2021/04/xmldsig-more#eddsa-ed25519";
+      }
+      XmlDSigJs.CryptoConfig.RegisterSignatureAlgorithm(new Ed25519Signature().namespaceURI, Ed25519Signature);
+
+      const edKeys = (await XAdES.Application.crypto.subtle.generateKey("Ed25519", false, ["sign", "verify"])) as CryptoKeyPair;
+      const signature = new XAdES.SignedXml();
+      await signature.Sign({ name: "Ed25519" }, edKeys.privateKey, XAdES.Parse(xml), {
+        references: [{ hash: "SHA-512", transforms: ["enveloped"] }],
+      });
+      const ref = getXadesReference(signature);
+      assert.equal(ref.DigestMethod.Algorithm, "http://www.w3.org/2001/04/xmlenc#sha256");
+
+      const doc = XAdES.Parse(signature.toString());
+      const xades = new XAdES.SignedXml(doc);
+      xades.LoadXml(doc.getElementsByTagNameNS("http://www.w3.org/2000/09/xmldsig#", "Signature")[0]);
+      assert.isTrue(await xades.Verify({ key: edKeys.publicKey }));
     });
 
     it("Rejects non-canonicalization transforms", async () => {
