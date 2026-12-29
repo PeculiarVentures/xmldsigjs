@@ -1,6 +1,6 @@
 import { describe, it, assert } from "vitest";
 import "../test/config.js";
-import { XmlAttribute, XmlElement, XmlObject, XmlBase64Converter, XmlBooleanConverter, XmlNumberConverter } from "./index.js";
+import { XmlAttribute, XmlChildElement, XmlElement, XmlObject, XmlBase64Converter, XmlBooleanConverter, XmlNumberConverter } from "./index.js";
 
 describe("Convertors", () => {
   it("String", () => {
@@ -77,5 +77,42 @@ describe("Convertors", () => {
     const test2 = XmlTest.LoadXml(xml);
     assert.equal(test2.ValueTrue, true);
     assert.equal(test2.ValueFalse, false);
+  });
+
+  it.each([
+    ["true", true],
+    ["1", true],
+    [" true ", true],
+    ["\n\t1\r\n", true],
+    ["TRUE", true],
+    ["false", false],
+    ["0", false],
+    [" false ", false],
+    ["", false],
+    ["11", false],
+    ["t rue", false],
+  ])("Boolean from %j", (text, expected) => {
+    assert.strictEqual(XmlBooleanConverter.set(text), expected);
+  });
+
+  it("Boolean with long white space inside of the value", () => {
+    // Takes many seconds if the time is quadratic, more than the test timeout
+    assert.strictEqual(XmlBooleanConverter.set(`x${" ".repeat(200_000)}x`), false);
+    assert.strictEqual(XmlBooleanConverter.set(`true${" ".repeat(200_000)}x`), false);
+  });
+
+  it("Boolean attribute and child element", () => {
+    @XmlElement({ localName: "test" })
+    class XmlTest extends XmlObject {
+      @XmlAttribute({ converter: XmlBooleanConverter })
+      public Value!: boolean;
+
+      @XmlChildElement({ localName: "Child", converter: XmlBooleanConverter })
+      public Child!: boolean;
+    }
+
+    const test = XmlTest.LoadXml(`<test Value="1"><Child>\n  true\n</Child></test>`);
+    assert.strictEqual(test.Value, true);
+    assert.strictEqual(test.Child, true);
   });
 });

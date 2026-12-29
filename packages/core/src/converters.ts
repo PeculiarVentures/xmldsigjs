@@ -33,10 +33,10 @@ export const XmlBooleanConverter: IConverter<boolean> = {
     return "false";
   },
   set: (value: string) => {
-    if (value && value.toLowerCase() === "true") {
-      return true;
-    } else {
+    if (!value) {
       return false;
     }
+    // XML Schema allows "true", "false", "1" and "0", with white space around them
+    return /^[\t\n\r ]*(?:true|1)[\t\n\r ]*$/i.test(value);
   },
 };
