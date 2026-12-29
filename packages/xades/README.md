@@ -165,7 +165,7 @@ interface OptionsXAdES {
     certified?: string[];
   };
   policy?: OptionsPolicyId;
-  // Reference to SignedProperties; hash defaults to the signing key's hash
+  // Reference to SignedProperties; hash defaults to the hash of the signing key or sign algorithm, or SHA-256
   signedPropertiesReference?: {
     id?: string;
     hash?: AlgorithmIdentifier;
