@@ -1,6 +1,7 @@
-import { describe, it, beforeAll, assert } from "vitest";
+import { describe, it, afterEach, beforeAll, assert } from "vitest";
 import { isElement } from "xml-core";
 import * as xmldsig from "../index.js";
+import { transformRegistry } from "./transform.registry.js";
 import "../../test/config.js";
 
 const CUSTOM_TRANSFORM_NAMESPACE = "urn:custom:transform";
@@ -383,5 +384,69 @@ describe("Transform chaining with built-in transforms", () => {
 
     assert.equal(apply(xml, new xmldsig.XmlDsigEnvelopedSignatureTransform()), "<root><data></data></root>");
     assert.equal(apply(xml, new xmldsig.XmlDsigEnvelopedSignatureTransform(), new xmldsig.XmlDsigExcC14NTransform()), "<root><data></data></root>");
+  });
+});
+
+describe("Transform chaining with subclasses of built-in transforms", () => {
+  const algorithm = {
+    name: "RSASSA-PKCS1-v1_5",
+    hash: "SHA-256",
+    publicExponent: new Uint8Array([1, 0, 1]),
+    modulusLength: 2048,
+  };
+  const ENVELOPED_NAMESPACE = "http://www.w3.org/2000/09/xmldsig#enveloped-signature";
+  const registered = new Map(transformRegistry);
+
+  // Has the same Algorithm as the built-in transform
+  class InheritedEnvelopedTransform extends xmldsig.XmlDsigEnvelopedSignatureTransform {}
+
+  afterEach(() => {
+    transformRegistry.clear();
+    registered.forEach((transform, namespace) => transformRegistry.set(namespace, transform));
+  });
+
+  const serialized = "<root><data/></root>";
+  const canonical = "<root><data></data></root>";
+  const cases = [
+    { name: "the short name", transform: "enveloped", type: xmldsig.XmlDsigEnvelopedSignatureTransform, uri: ENVELOPED_NAMESPACE, digested: serialized },
+    { name: "an inherited URI registered under that URI", transform: ENVELOPED_NAMESPACE, type: InheritedEnvelopedTransform, uri: ENVELOPED_NAMESPACE, digested: serialized },
+    { name: "an inherited URI registered under another key", transform: "urn:custom:alias", type: InheritedEnvelopedTransform, uri: ENVELOPED_NAMESPACE, digested: serialized },
+    { name: "its own URI", transform: CUSTOM_ENVELOPED_NAMESPACE, type: CustomEnvelopedTransform, uri: CUSTOM_ENVELOPED_NAMESPACE, digested: canonical },
+  ];
+
+  it.each(cases)("signs and verifies with $name", async ({ transform, type, uri, digested }) => {
+    if (transform !== "enveloped") {
+      xmldsig.CryptoConfig.RegisterTransform(transform, type);
+    }
+    const keys = await xmldsig.Application.crypto.subtle.generateKey(algorithm, false, ["sign", "verify"]);
+    const signedXml = new xmldsig.SignedXml();
+    const signature = await signedXml.Sign(algorithm, keys.privateKey, xmldsig.Parse(serialized), {
+      references: [{ hash: "SHA-256", transforms: [transform, { name: "xpath", selector: "true()" }] }],
+    });
+    const reference = signature.SignedInfo.References.Item(0)!;
+
+    assert.equal(reference.Transforms.Item(0)!.Algorithm, uri);
+    assert.deepEqual(reference.DigestValue, await new xmldsig.Sha256().Digest(digested));
+
+    const verify = (xml: string) => {
+      const doc = xmldsig.Parse(xml);
+      const verifier = new xmldsig.SignedXml(doc);
+      verifier.LoadXml(doc.getElementsByTagNameNS("http://www.w3.org/2000/09/xmldsig#", "Signature")[0]);
+      return verifier.Verify(keys.publicKey);
+    };
+    const xml = signedXml.toString();
+    assert.include(xml, `Algorithm="${uri}"`);
+
+    assert.isTrue(await verify(xml));
+    let error: unknown;
+    await verify(xml.replace("<data/>", "<data>changed</data>")).catch((e) => (error = e));
+    assert.match((error as Error)?.message, /Invalid digest/);
+  });
+
+  it("canonicalizes after a single enveloped transform with an inherited URI", () => {
+    const transforms = new xmldsig.Transforms();
+    transforms.Add(new InheritedEnvelopedTransform());
+
+    assert.equal(new TransformsSignedXml().Apply(transforms, xmldsig.Parse(serialized).documentElement), canonical);
   });
 });
