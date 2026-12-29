@@ -1,4 +1,4 @@
-import { XmlAttribute, XmlChildElement, XmlElement, XmlBase64Converter } from "xml-core";
+import { XmlAttribute, XmlChildElement, XmlElement, XmlBase64Converter, XmlBooleanConverter } from "xml-core";
 import { CanonicalizationMethod, DigestMethod, XmlSignature } from "xmldsigjs";
 import { Any } from "./any.js";
 import { EncapsulatedPKIData } from "./encapsulated_pki_data.js";
@@ -52,6 +52,7 @@ export class Include extends XadesObject {
   @XmlAttribute({
     localName: XmlXades.AttributeNames.ReferencedData,
     defaultValue: false,
+    converter: XmlBooleanConverter,
   })
   public ReferencedData!: boolean;
 }
