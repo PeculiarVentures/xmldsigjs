@@ -1,9 +1,12 @@
 import { describe, it, assert, expect } from "vitest";
 // Not "../test/config.js": it calls setEngine, and this spec covers the default engine
 import "../../core/test/config.js";
+import { restoreGlobalCryptoName } from "../test/global_crypto.js";
 import * as xmldsig from "./index.js";
 
 describe("SignedXml with the default engine", () => {
+  restoreGlobalCryptoName();
+
   it("signs and verifies XML with the built-in WebCrypto", async () => {
     assert.strictEqual(xmldsig.Application.crypto, globalThis.crypto);
 
