@@ -1,6 +1,6 @@
 export * from "./algorithm.js";
 export * from "./algorithms/index.js";
-export * from "./application.js";
+export { Application, type CryptoEx } from "./application.js";
 export * from "./canonicalizer.js";
 export * from "./crypto_config.js";
 export * from "./xml/index.js";

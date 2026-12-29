@@ -1,4 +1,4 @@
-import { describe, it, assert } from "vitest";
+import { afterEach, describe, it, assert, vi } from "vitest";
 import { Crypto } from "@peculiar/webcrypto";
 import * as asn1js from "asn1js";
 import * as pkijs from "pkijs";
@@ -33,7 +33,25 @@ async function createCertificate(crypto: globalThis.Crypto, keys: CryptoKeyPair)
 describe("X509Data with different xmldsigjs and pkijs engines", () => {
   restoreGlobalCryptoName();
 
-  // The native cases use the default engine, so they must run before setEngine is called
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // This and the native cases use the default engine, so they must run before setEngine is called
+  it("imports certificate keys if the global WebCrypto has a read-only name that isn't a string", async () => {
+    const crypto = Object.defineProperty(new Crypto(), "name", { value: 42 });
+    vi.stubGlobal("crypto", crypto);
+    assert.strictEqual<globalThis.Crypto>(xmldsig.Application.crypto, crypto);
+
+    for (const algorithm of algorithms) {
+      const keys = (await crypto.subtle.generateKey(algorithm, true, ["sign", "verify"])) as CryptoKeyPair;
+      const cert = new xmldsig.X509Certificate(await createCertificate(crypto, keys));
+
+      assert.equal((await cert.exportKey(algorithm)).algorithm.name, algorithm.name);
+      assert.equal((await cert.exportKey()).algorithm.name, algorithm.name);
+    }
+  });
+
   for (const [xmlName, xmlCrypto] of [["native", native] as const, ["peculiar", peculiar] as const]) {
     for (const [pkiName, pkiCrypto] of [["native", native] as const, ["peculiar", peculiar] as const]) {
       for (const algorithm of algorithms) {

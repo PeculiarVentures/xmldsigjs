@@ -6,6 +6,9 @@ export interface CryptoEx extends Crypto {
   name: string;
 }
 
+// Not exported from the package
+export const DEFAULT_ENGINE_NAME = "W3 WebCrypto module";
+
 let engineCrypto: CryptoEx | null = null;
 
 export class Application {
@@ -39,7 +42,7 @@ export class Application {
     if (typeof crypto.name !== "string") {
       // Unlike an assignment, Reflect.set doesn't throw if the object is frozen or its name is read-only:
       // the engine still works, only without the name
-      Reflect.set(crypto, "name", "W3 WebCrypto module");
+      Reflect.set(crypto, "name", DEFAULT_ENGINE_NAME);
     }
     return crypto;
   }

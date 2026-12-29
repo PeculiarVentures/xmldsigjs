@@ -1,7 +1,7 @@
 import * as Asn1Js from "asn1js";
 import { Certificate, CryptoEngine, type CryptoEngineAlgorithmParams } from "pkijs";
 import { ECDSA } from "../algorithms/ecdsa_sign.js";
-import { Application } from "../application.js";
+import { Application, DEFAULT_ENGINE_NAME } from "../application.js";
 
 export type DigestAlgorithm = string | "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
 
@@ -141,7 +141,9 @@ export class X509Certificate {
   public async exportKey(algorithm?: Algorithm | EcKeyImportParams | RsaHashedImportParams) {
     // Import the key with the engine that will use it: the global pkijs engine can be a different one
     const crypto = Application.crypto;
-    const engine = new CryptoEngine({ name: crypto.name, crypto });
+    // A read-only name of the global WebCrypto can be of any type, but pkijs needs a string
+    const name = typeof crypto.name === "string" ? crypto.name : DEFAULT_ENGINE_NAME;
+    const engine = new CryptoEngine({ name, crypto });
 
     if (algorithm) {
       const alg = {
