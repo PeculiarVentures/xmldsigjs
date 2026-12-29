@@ -1,4 +1,4 @@
-import { Convert, XE, XmlError } from "xml-core";
+import { Convert, isDocument, XE, XmlError } from "xml-core";
 
 import { Transform } from "../transform.js";
 import { XmlSignature } from "../xml_names.js";
@@ -13,6 +13,8 @@ export class XmlDsigBase64Transform extends Transform {
     if (!this.innerXml) {
       throw new XmlError(XE.PARAM_REQUIRED, "innerXml");
     }
-    return Convert.FromString(this.innerXml.textContent || "", "base64");
+    // textContent of a Document is null
+    const node = isDocument(this.innerXml) ? this.innerXml.documentElement : this.innerXml;
+    return Convert.FromString(node?.textContent || "", "base64");
   }
 }

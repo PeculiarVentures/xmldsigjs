@@ -181,6 +181,7 @@ describe("Transform Registration", () => {
 });
 
 const REMOVE_SECRET_NAMESPACE = "urn:custom:remove-secret";
+const TO_DOCUMENT_NAMESPACE = "urn:custom:to-document";
 
 /**
  * Returns a copy of the node without <secret> elements
@@ -205,7 +206,7 @@ class RemoveSecretTransform extends xmldsig.Transform {
  * Returns a new document with a copy of the node
  */
 class ToDocumentTransform extends xmldsig.Transform {
-  public override Algorithm = "urn:custom:to-document";
+  public override Algorithm = TO_DOCUMENT_NAMESPACE;
 
   public override GetOutput(): Document {
     if (!this.innerXml) {
@@ -231,6 +232,7 @@ describe("Transform chaining", () => {
 
   beforeAll(() => {
     xmldsig.CryptoConfig.RegisterTransform(REMOVE_SECRET_NAMESPACE, RemoveSecretTransform);
+    xmldsig.CryptoConfig.RegisterTransform(TO_DOCUMENT_NAMESPACE, ToDocumentTransform);
   });
 
   it("passes the node returned by a transform to the next one", () => {
@@ -258,6 +260,27 @@ describe("Transform chaining", () => {
 
     assert.isTrue(await verifier.Verify(keys.publicKey));
   });
+
+  it("signs and verifies the content of a Document passed to base64", async () => {
+    const keys = await xmldsig.Application.crypto.subtle.generateKey(algorithm, false, ["sign", "verify"]);
+    const signedXml = new xmldsig.SignedXml();
+    await signedXml.Sign(algorithm, keys.privateKey, xmldsig.Parse("<root>dGVzdA==</root>"), {
+      references: [{ hash: "SHA-256", transforms: ["enveloped", TO_DOCUMENT_NAMESPACE, "base64"] }],
+    });
+
+    const verify = (xml: string) => {
+      const doc = xmldsig.Parse(xml);
+      const verifier = new xmldsig.SignedXml(doc);
+      verifier.LoadXml(doc.getElementsByTagNameNS("http://www.w3.org/2000/09/xmldsig#", "Signature")[0]);
+      return verifier.Verify(keys.publicKey);
+    };
+    const xml = signedXml.toString();
+
+    assert.isTrue(await verify(xml));
+    let error: unknown;
+    await verify(xml.replace("dGVzdA==", "b3RoZXI=")).catch((e) => (error = e));
+    assert.match((error as Error)?.message, /Invalid digest/);
+  });
 });
 
 describe("Transform chaining with built-in transforms", () => {
@@ -277,6 +300,13 @@ describe("Transform chaining with built-in transforms", () => {
     const output = apply("<root>dGVzdA==</root>", new xmldsig.XmlDsigBase64Transform(), xpath("true()"));
 
     assert.deepEqual(Array.from(output), [116, 101, 115, 116]);
+  });
+
+  it("decodes the same base64 text from a Document and its documentElement", () => {
+    const xml = "<root>dGVz<b>dA==</b></root>";
+
+    assert.deepEqual(Array.from(apply(xml, new xmldsig.XmlDsigBase64Transform())), [116, 101, 115, 116]);
+    assert.deepEqual(Array.from(apply(xml, new ToDocumentTransform(), new xmldsig.XmlDsigBase64Transform())), [116, 101, 115, 116]);
   });
 
   it("canonicalizes the result of a single XPath transform", () => {
