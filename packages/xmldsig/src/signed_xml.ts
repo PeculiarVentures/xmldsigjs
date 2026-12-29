@@ -4,7 +4,7 @@ import { base64, isBufferSource, toArrayBuffer, utf8 } from "@peculiar/utils";
 import * as Alg from "./algorithms/index.js";
 import { CryptoConfig } from "./crypto_config.js";
 import type { Transform as XmlTransform } from "./xml/index.js";
-import { KeyInfo, Reference, References, Signature, Transforms as XmlTransforms, XmlDsigC14NWithCommentsTransform, XmlDsigExcC14NWithCommentsTransform } from "./xml/index.js";
+import { KeyInfo, Reference, References, Signature, Transforms as XmlTransforms, XmlSignature, XmlDsigC14NWithCommentsTransform, XmlDsigExcC14NWithCommentsTransform } from "./xml/index.js";
 import { KeyInfoX509Data, KeyValue } from "./xml/key_infos/index.js";
 import * as KeyInfos from "./xml/key_infos/index.js";
 import * as Transforms from "./xml/transforms/index.js";
@@ -576,6 +576,7 @@ export class SignedXml implements IXmlSerializable {
   }
 
   protected ApplyTransforms(transforms: XmlTransforms, input: Element): any {
+    const isNode = (value: unknown): value is Element | Document => isElement(value) || isDocument(value);
     let output: any = null;
 
     transforms
@@ -601,17 +602,27 @@ export class SignedXml implements IXmlSerializable {
             transform = new Transforms.XmlDsigC14NTransform();
           }
         }
-        transform.LoadInnerXml(input);
-        if (transform instanceof Transforms.XmlDsigXPathTransform) {
-          transform.GetOutput();
-        } else {
-          output = transform.GetOutput();
+        // Each transform takes the node returned by the previous one. Transforms
+        // that change the node in place (e.g. XPath) may return nothing: the node
+        // is passed on, or the previous octets (e.g. from base64) are kept.
+        const node = isNode(output) ? output : input;
+        transform.LoadInnerXml(node);
+        const result = transform.GetOutput();
+        if (result !== undefined) {
+          output = result;
+        } else if (output === null || isNode(output)) {
+          output = node;
         }
       });
-    // Apply C14N transform if Reference has only one transform EnvelopedSignature
-    if (transforms.Count === 1 && transforms.Item(0) instanceof Transforms.XmlDsigEnvelopedSignatureTransform) {
+    // XMLDSig converts a final node-set to octets with C14N. Chains of several transforms with these standard URIs,
+    // including enveloped (e.g. enveloped and XPath), keep the node, which Digest serializes: existing signatures depend on it.
+    // The URI is compared, not the class, because a loaded signature has only the URI.
+    const { XmlDsigEnvelopedSignatureTransform, XmlDsigXPathTransform, XmlDsigBase64Transform } = XmlSignature.AlgorithmNamespaces;
+    const legacyAlgorithms = [XmlDsigEnvelopedSignatureTransform, XmlDsigXPathTransform, XmlDsigBase64Transform];
+    const keepNode = transforms.Count > 1 && transforms.Some((t) => t.Algorithm === XmlDsigEnvelopedSignatureTransform) && transforms.Every((t) => legacyAlgorithms.includes(t.Algorithm));
+    if (isNode(output) && !keepNode) {
       const c14n = new Transforms.XmlDsigC14NTransform();
-      c14n.LoadInnerXml(input);
+      c14n.LoadInnerXml(output);
       output = c14n.GetOutput();
     }
 
