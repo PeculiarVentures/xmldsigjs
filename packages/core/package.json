@@ -43,7 +43,7 @@
   },
   "homepage": "https://github.com/PeculiarVentures/xmldsigjs/blob/master/packages/core/README.md",
   "dependencies": {
-    "@peculiar/utils": "^4.1.2"
+    "@peculiar/utils": "^4.2.0"
   },
   "peerDependencies": {
     "@xmldom/xmldom": "^0.9.10",
